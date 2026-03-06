@@ -21,11 +21,12 @@ impl<T: Clone + Ord> MinQueue<T> {
     //
     // Ожидаемое время работы: O(1)
     pub fn push(&mut self, new_element: T) {
-        let minimum = if self.s1.is_empty() {
-            new_element.clone()
+        let minimum = if let Some(pair) = self.s1.back() {
+            new_element.clone().min(pair.1.clone())
         } else {
-            std::cmp::min(new_element.clone(), self.s1.back().unwrap().1.clone())
+            new_element.clone()
         };
+
         self.s1.push_back((new_element, minimum));
     }
 
@@ -34,11 +35,12 @@ impl<T: Clone + Ord> MinQueue<T> {
         if self.s2.is_empty() {
             while !self.s1.is_empty() {
                 let element = self.s1.pop_back().unwrap().0;
-                let minimum = if self.s2.is_empty() {
-                    element.clone()
+                let minimum = if let Some(pair) = self.s2.back() {
+                    element.clone().min(pair.1.clone())
                 } else {
-                    std::cmp::min(element.clone(), self.s2.back().unwrap().1.clone())
+                    element.clone()
                 };
+
                 self.s2.push_back((element, minimum));
             }
         }
@@ -55,11 +57,12 @@ impl<T: Clone + Ord> MinQueue<T> {
         if self.s2.is_empty() {
             while !self.s1.is_empty() {
                 let element = self.s1.pop_back().unwrap().0;
-                let minimum = if self.s2.is_empty() {
-                    element.clone()
+                let minimum = if let Some(pair) = self.s2.back() {
+                    element.clone().min(pair.1.clone())
                 } else {
-                    std::cmp::min(element.clone(), self.s2.back().unwrap().1.clone())
+                    element.clone()
                 };
+
                 self.s2.push_back((element, minimum));
             }
         }
