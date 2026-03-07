@@ -3,17 +3,60 @@
 use std::collections::VecDeque;
 
 #[derive(Default)]
+struct MinStack<T> {
+    data: VecDeque<(T, T)>,
+}
+
+impl<T: Clone + Ord> MinStack<T> {
+    fn new() -> Self {
+        MinStack {
+            data: VecDeque::new(),
+        }
+    }
+
+    fn push(&mut self, new_element: T) {
+        let minimum = if let Some((_, min)) = self.data.back() {
+            new_element.clone().min(min.clone())
+        } else {
+            new_element.clone()
+        };
+
+        self.data.push_back((new_element, minimum));
+    }
+
+    fn pop(&mut self) -> Option<T> {
+        self.data.pop_back().map(|(value, _)| value)
+    }
+
+    fn top(&self) -> Option<&T> {
+        self.data.back().map(|(value, _)| value)
+    }
+
+    fn min(&self) -> Option<&T> {
+        self.data.back().map(|(_, min)| min)
+    }
+
+    fn len(&self) -> usize {
+        self.data.len()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.data.is_empty()
+    }
+}
+
+#[derive(Default)]
 pub struct MinQueue<T> {
-    s1: VecDeque<(T, T)>,
-    s2: VecDeque<(T, T)>,
+    s1: MinStack<T>,
+    s2: MinStack<T>,
 }
 
 impl<T: Clone + Ord> MinQueue<T> {
     // Создание нового объекта MinQueue
     pub fn new() -> Self {
         MinQueue {
-            s1: VecDeque::new(),
-            s2: VecDeque::new(),
+            s1: MinStack::new(),
+            s2: MinStack::new(),
         }
     }
 
@@ -21,82 +64,38 @@ impl<T: Clone + Ord> MinQueue<T> {
     //
     // Ожидаемое время работы: O(1)
     pub fn push(&mut self, new_element: T) {
-        let minimum = if let Some(pair) = self.s1.back() {
-            new_element.clone().min(pair.1.clone())
-        } else {
-            new_element.clone()
-        };
-
-        self.s1.push_back((new_element, minimum));
+        self.s1.push(new_element);
     }
 
     // Извлечение элемента из очереди (удаление элемента из передней части).
     pub fn pop(&mut self) -> Option<T> {
         if self.s2.is_empty() {
-            while !self.s1.is_empty() {
-                let element = self.s1.pop_back().unwrap().0;
-                let minimum = if let Some(pair) = self.s2.back() {
-                    element.clone().min(pair.1.clone())
-                } else {
-                    element.clone()
-                };
-
-                self.s2.push_back((element, minimum));
+            while let Some(element) = self.s1.pop() {
+                self.s2.push(element);
             }
         }
-
-        if let Some(pair) = self.s2.pop_back() {
-            Some(pair.0)
-        } else {
-            None
-        }
+        self.s2.pop()
     }
 
     // Получение элемента из передней части очереди, не удаляя его.
     pub fn front(&mut self) -> Option<&T> {
         if self.s2.is_empty() {
-            while !self.s1.is_empty() {
-                let element = self.s1.pop_back().unwrap().0;
-                let minimum = if let Some(pair) = self.s2.back() {
-                    element.clone().min(pair.1.clone())
-                } else {
-                    element.clone()
-                };
-
-                self.s2.push_back((element, minimum));
+            while let Some(element) = self.s1.pop() {
+                self.s2.push(element);
             }
         }
-
-        if let Some(pair) = self.s2.back() {
-            Some(&pair.0)
-        } else {
-            None
-        }
+        self.s2.top()
     }
 
     // Получение минимального элемента из очереди.
     //
     // Ожидаемое время работы: O(1)
     pub fn min(&self) -> Option<&T> {
-        if self.s1.is_empty() && self.s2.is_empty() {
-            None
-        } else if self.s1.is_empty() {
-            if let Some(pair) = self.s2.back() {
-                Some(&pair.1)
-            } else {
-                None
-            }
-        } else if self.s2.is_empty() {
-            if let Some(pair) = self.s1.back() {
-                Some(&pair.1)
-            } else {
-                None
-            }
-        } else {
-            Some(std::cmp::min(
-                &self.s1.back().unwrap().1,
-                &self.s2.back().unwrap().1,
-            ))
+        match (self.s1.min(), self.s2.min()) {
+            (None, None) => None,
+            (Some(min), None) => Some(min),
+            (None, Some(min)) => Some(min),
+            (Some(min1), Some(min2)) => Some(min1.min(min2)),
         }
     }
 
