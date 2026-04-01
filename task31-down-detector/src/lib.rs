@@ -6,7 +6,7 @@ use std::process::Command;
 
 // Трейт Pinger
 pub trait Pinger {
-    fn ping_sites(&self, sites: Vec<String>) -> Vec<(String, bool)>;
+    fn ping_sites(&self, sites: &[&str]) -> Vec<(String, bool)>;
 }
 
 // Трейт для вывода результатов
@@ -18,12 +18,12 @@ pub trait Writer {
 pub struct SystemPinger;
 
 impl Pinger for SystemPinger {
-    fn ping_sites(&self, sites: Vec<String>) -> Vec<(String, bool)> {
+    fn ping_sites(&self, sites: &[&str]) -> Vec<(String, bool)> {
         sites
-            .into_iter()
+            .iter()
             .map(|site| {
-                let status = SystemPinger::ping(&site);
-                (site, status)
+                let status = SystemPinger::ping(site);
+                (site.to_string(), status)
             })
             .collect()
     }
@@ -40,8 +40,7 @@ impl SystemPinger {
         Command::new("ping")
             .args([ping_arg, "1", url])
             .output()
-            .map(|out| out.status.success())
-            .unwrap_or(false)
+            .is_ok_and(|out| out.status.success())
     }
 }
 
@@ -61,14 +60,16 @@ impl ReqwestPinger {
 }
 
 impl Pinger for ReqwestPinger {
-    fn ping_sites(&self, sites: Vec<String>) -> Vec<(String, bool)> {
+    fn ping_sites(&self, sites: &[&str]) -> Vec<(String, bool)> {
         sites
-            .into_iter()
+            .iter()
             .map(|site| {
-                (
-                    site.clone(),
-                    self.client.head(format!("http://{}", &site)).send().is_ok(),
-                )
+                let status = self
+                    .client
+                    .head(format!("http://{}", &site))
+                    .send()
+                    .is_ok_and(|resp| resp.status().is_success());
+                (site.to_string(), status)
             })
             .collect()
     }
@@ -86,28 +87,29 @@ impl Writer for ConsoleWriter {
 // Реализация Writer для файла
 // Структура содержит одно поле: адрес файла для записи
 pub struct FileWriter {
-    path: String,
+    file: File,
 }
 
 impl FileWriter {
-    pub fn new(path: String) -> Self {
-        FileWriter { path }
+    pub fn from_path(path: &str) -> Self {
+        let file = File::options()
+            .create(true)
+            .append(true)
+            .open(path)
+            .expect("Не удалось открыть файл");
+
+        FileWriter { file }
     }
 }
 
 impl Writer for FileWriter {
     fn write(&self, text: &str) {
-        let mut file = File::options()
-            .create(true)
-            .append(true)
-            .open(&self.path)
-            .expect("Не удалось открыть файл");
-        writeln!(file, "{}", text).expect("Не удалось записать в файл");
+        writeln!(&self.file, "{}", text).expect("Не удалось записать в файл");
     }
 }
 
 // Основная функция для проверки сайтов и вывода
-pub fn check_and_report(sites: Vec<String>, pinger: impl Pinger, writer: impl Writer) {
+pub fn check_and_report(sites: &[&str], pinger: impl Pinger, writer: impl Writer) {
     let (available, unavailable) = pinger
         .ping_sites(sites)
         .into_iter()
